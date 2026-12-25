@@ -19,11 +19,12 @@ import { ordersService } from "@/features/ordering/services";
 import { promotionsService } from "@/features/hospitality/promotions-service";
 import { computeFeeLines, feeLabel } from "@/features/ordering/fees";
 import { cartHappyHourDiscount } from "@/lib/happy-hour";
+import { suggestUpsells } from "@/lib/upsell";
 import { formatMoney } from "@/features/shared/format";
 import { useLastCall } from "@/lib/use-last-call";
 import { cn } from "@/features/shared/utils";
 import { orderLineSubtotal } from "@/lib/order-line";
-import type { HappyHourRule, Promotion } from "@/lib/types";
+import type { HappyHourRule, MenuCategory, MenuItem, Promotion } from "@/lib/types";
 
 /** Cart line list + tip selector + submit. Shared by the bottom sheet and /guest/cart. */
 export function CartContents({ onSubmitted }: { onSubmitted?: () => void }) {
@@ -37,6 +38,7 @@ export function CartContents({ onSubmitted }: { onSubmitted?: () => void }) {
     cartSubtotal,
     updateQuantity,
     removeLine,
+    addToCart,
     clearCart,
     setLastOrderId,
   } = useGuest();
@@ -50,11 +52,26 @@ export function CartContents({ onSubmitted }: { onSubmitted?: () => void }) {
   const [promoLoading, setPromoLoading] = useState(false);
   const [appliedPromo, setAppliedPromo] = useState<Promotion | null>(null);
   const [happyHourRules, setHappyHourRules] = useState<HappyHourRule[]>([]);
+  const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [menuCategories, setMenuCategories] = useState<MenuCategory[]>([]);
   const lastCallActive = useLastCall();
 
   useEffect(() => {
     menuService.listHappyHourRules().then(setHappyHourRules);
+    Promise.all([menuService.listItems(), menuService.listCategories()])
+      .then(([items, categories]) => {
+        setMenuItems(items);
+        setMenuCategories(categories);
+      })
+      .catch(() => {
+        // Suggestions are optional; the cart works without them.
+      });
   }, []);
+
+  const upsells = useMemo(
+    () => suggestUpsells(cart, menuItems, menuCategories),
+    [cart, menuItems, menuCategories],
+  );
 
   // Preview of the discount the order service will apply — same computation.
   const happyHourDiscount = useMemo(
@@ -240,6 +257,47 @@ export function CartContents({ onSubmitted }: { onSubmitted?: () => void }) {
           );
         })}
       </ul>
+
+      {upsells.length > 0 && !lastCallActive && (
+        <div className="space-y-2">
+          <p className="text-sm font-medium">Goes well with your order</p>
+          <ul className="flex flex-col gap-2">
+            {upsells.map(({ item, reason }) => (
+              <li
+                key={item.id}
+                className="flex items-center gap-3 rounded-lg border px-3 py-2"
+              >
+                <BottleIcon icon={item.icon} className="size-8" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{item.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {reason === "water"
+                      ? "Stay hydrated between rounds"
+                      : reason === "mixer"
+                        ? "Pairs with your spirit"
+                        : "Popular with the table"}
+                    {" · "}
+                    <span className="tabular-nums">{formatMoney(item.price)}</span>
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-9"
+                  aria-label={`Add ${item.name}`}
+                  onClick={() => {
+                    addToCart(item, 1, []);
+                    toast.success(`${item.name} added`);
+                  }}
+                >
+                  <Plus className="size-4" />
+                  Add
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="space-y-2">
         <p className="text-sm font-medium">Add a tip for the team</p>
