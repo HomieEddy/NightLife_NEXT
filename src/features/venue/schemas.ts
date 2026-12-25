@@ -44,6 +44,8 @@ export const zSlaThresholds = z.object({
   orderCriticalMinutes: z.number().int().positive(),
   helpWarnMinutes: z.number().int().positive(),
   helpCriticalMinutes: z.number().int().positive(),
+  idleTabWarnMinutes: z.number().int().positive().optional(),
+  idleTabCriticalMinutes: z.number().int().positive().optional(),
 });
 
 export const zVenuePatch = z.object({
