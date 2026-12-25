@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { suggestUpsells } from "./upsell";
+import { DEFAULT_UPSELL_SETTINGS, suggestUpsells, upsellSettingsFrom, type UpsellSettings } from "./upsell";
 import type { CartLine, MenuCategory, MenuItem, ModifierGroup } from "./types";
 
 const washers: ModifierGroup = {
@@ -91,7 +91,24 @@ describe("suggestUpsells", () => {
   });
 
   it("respects the limit", () => {
-    expect(suggestUpsells([line(gin)], all, categories, 1)).toHaveLength(1);
+    const one: UpsellSettings = { ...DEFAULT_UPSELL_SETTINGS, maxSuggestions: 1 };
+    expect(suggestUpsells([line(gin)], all, categories, one)).toHaveLength(1);
+  });
+
+  it("returns nothing when upsells are turned off", () => {
+    const off: UpsellSettings = { ...DEFAULT_UPSELL_SETTINGS, enabled: false };
+    expect(suggestUpsells([line(gin)], all, categories, off)).toEqual([]);
+  });
+
+  it("uses the configured water threshold", () => {
+    const early: UpsellSettings = { ...DEFAULT_UPSELL_SETTINGS, waterAfterDrinks: 2 };
+    expect(suggestUpsells([line(gin, 2)], all, categories, early)[0]).toMatchObject({ reason: "water" });
+    expect(suggestUpsells([line(gin, 2)], all, categories)[0]).not.toMatchObject({ reason: "water" });
+  });
+
+  it("falls back to defaults for venues without upsell fields", () => {
+    expect(upsellSettingsFrom(undefined)).toEqual(DEFAULT_UPSELL_SETTINGS);
+    expect(upsellSettingsFrom({ upsellMaxSuggestions: 5 })).toEqual({ ...DEFAULT_UPSELL_SETTINGS, maxSuggestions: 5 });
   });
 
   it("returns nothing for an empty menu", () => {

@@ -19,7 +19,7 @@ import { ordersService } from "@/features/ordering/services";
 import { promotionsService } from "@/features/hospitality/promotions-service";
 import { computeFeeLines, feeLabel } from "@/features/ordering/fees";
 import { cartHappyHourDiscount } from "@/lib/happy-hour";
-import { suggestUpsells } from "@/lib/upsell";
+import { suggestUpsells, upsellSettingsFrom } from "@/lib/upsell";
 import { formatMoney } from "@/features/shared/format";
 import { useLastCall } from "@/lib/use-last-call";
 import { cn } from "@/features/shared/utils";
@@ -69,8 +69,8 @@ export function CartContents({ onSubmitted }: { onSubmitted?: () => void }) {
   }, []);
 
   const upsells = useMemo(
-    () => suggestUpsells(cart, menuItems, menuCategories),
-    [cart, menuItems, menuCategories],
+    () => suggestUpsells(cart, menuItems, menuCategories, upsellSettingsFrom(venue?.slaThresholds)),
+    [cart, menuItems, menuCategories, venue],
   );
 
   // Preview of the discount the order service will apply — same computation.

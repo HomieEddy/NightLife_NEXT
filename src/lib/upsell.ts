@@ -8,9 +8,29 @@
 
 import type { CartLine, MenuCategory, MenuItem } from "@/lib/types";
 
-export const UPSELL_LIMIT = 3;
-/** Alcoholic drinks in the cart before water is suggested (responsible service). */
-export const WATER_NUDGE_DRINKS = 3;
+export interface UpsellSettings {
+  enabled: boolean;
+  /** Alcoholic drinks in the cart before water is suggested (responsible service). */
+  waterAfterDrinks: number;
+  maxSuggestions: number;
+}
+
+export const DEFAULT_UPSELL_SETTINGS: UpsellSettings = {
+  enabled: true,
+  waterAfterDrinks: 3,
+  maxSuggestions: 3,
+};
+
+/** Reads the venue's optional upsell fields, falling back to the defaults. */
+export function upsellSettingsFrom(
+  sla: { upsellEnabled?: boolean; upsellWaterAfterDrinks?: number; upsellMaxSuggestions?: number } | undefined,
+): UpsellSettings {
+  return {
+    enabled: sla?.upsellEnabled ?? DEFAULT_UPSELL_SETTINGS.enabled,
+    waterAfterDrinks: sla?.upsellWaterAfterDrinks ?? DEFAULT_UPSELL_SETTINGS.waterAfterDrinks,
+    maxSuggestions: sla?.upsellMaxSuggestions ?? DEFAULT_UPSELL_SETTINGS.maxSuggestions,
+  };
+}
 
 export interface UpsellSuggestion {
   item: MenuItem;
@@ -42,8 +62,10 @@ export function suggestUpsells(
   cart: CartLine[],
   items: MenuItem[],
   categories: MenuCategory[],
-  limit = UPSELL_LIMIT,
+  settings: UpsellSettings = DEFAULT_UPSELL_SETTINGS,
 ): UpsellSuggestion[] {
+  if (!settings.enabled) return [];
+  const limit = settings.maxSuggestions;
   const categoryById = new Map(categories.map((c) => [c.id, c]));
   const inCart = new Set(cart.map((line) => line.menuItem.id));
 
@@ -70,7 +92,7 @@ export function suggestUpsells(
   };
 
   // 1. Water once the guest has a few drinks in and none on the cart yet.
-  if (alcoholicDrinks >= WATER_NUDGE_DRINKS && !hasWater) {
+  if (alcoholicDrinks >= settings.waterAfterDrinks && !hasWater) {
     take(soft.filter((item) => isPlainWater(item.name)), "water");
   }
   // 2. Mixers and soft drinks for a spirit-only cart.
