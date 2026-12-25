@@ -18,6 +18,7 @@ import { type DispatchPayload, type PushDispatchPayload } from "./types";
 import { sendEmail } from "./email";
 import { sendSms } from "./sms";
 import { sendPush, expireSubscription } from "./push";
+import { isInQuietHours } from "./quiet-hours";
 import { reservationPinSms, reservationConfirmationSms, reservationReminderSms, reservationPinSmsFr, reservationConfirmationSmsFr, reservationReminderSmsFr } from "./sms-templates";
 
 type RenderFn = (props: Record<string, unknown>) => ReturnType<typeof import("@react-email/components").render>;
@@ -93,10 +94,12 @@ async function checkIdempotent(
   recipient: string,
   ik: string,
 ): Promise<boolean> {
+  // Match on the key itself: the same recipient can receive many keyed sends
+  // under one template (e.g. one idle-table alert per session).
   const existing = await prisma.notificationLog.findFirst({
-    where: { venueId, template, recipient, status: "sent" },
+    where: { venueId, template, recipient, status: "sent", meta: { path: ["ik"], equals: ik } },
   });
-  return !!(existing && existing.meta && (existing.meta as Record<string, unknown>).ik === ik);
+  return !!existing;
 }
 
 export async function dispatch(
@@ -165,6 +168,9 @@ export async function dispatchPush(
   const subscriptions = await prisma.pushSubscription.findMany({
     where: { venueId: payload.venueId, expired: false },
   });
+  const quietHours = await prisma.userQuietHours.findMany({ where: { venueId: payload.venueId } });
+  const quietByUser = new Map(quietHours.map((q) => [q.userId, q]));
+  const now = new Date();
 
   for (const sub of subscriptions) {
     const pref = await prisma.notificationPreference.findFirst({
@@ -176,6 +182,10 @@ export async function dispatchPush(
       },
     });
     if (pref && !pref.enabled) continue;
+
+    // INV-N4: non-critical pushes are held during the user's quiet hours.
+    const quiet = quietByUser.get(sub.userId);
+    if (quiet && isInQuietHours(quiet, now)) continue;
 
     const ik = payload.idempotencyKey
       ? `push:${payload.eventType}:${sub.endpoint}:${payload.idempotencyKey}`

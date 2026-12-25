@@ -42,6 +42,13 @@ export interface Venue {
     orderCriticalMinutes: number;
     helpWarnMinutes: number;
     helpCriticalMinutes: number;
+    /** Idle-table thresholds (minutes with no order, request or ledger entry). Optional: venues predating them use the defaults. */
+    idleTabWarnMinutes?: number;
+    idleTabCriticalMinutes?: number;
+    /** Upsell suggestions in the guest cart. Optional: venues predating them use the defaults. */
+    upsellEnabled?: boolean;
+    upsellWaterAfterDrinks?: number;
+    upsellMaxSuggestions?: number;
   };
   /** Public slug for the embeddable reservation page (/r/[venueSlug]). */
   publicSlug: string;
@@ -593,6 +600,7 @@ export type AttentionItemType =
   | "help-open"
   | "table-closeout"
   | "table-under-minimum"
+  | "table-idle"
   | "capacity-warning"
   | "waitlist-overdue"
   | "incident-open"

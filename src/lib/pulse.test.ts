@@ -76,3 +76,19 @@ describe("computeAttentionItems — table-under-minimum (plan 16)", () => {
     expect(items.some((i) => i.type === "table-under-minimum")).toBe(true);
   });
 });
+
+describe("computeAttentionItems — table-idle", () => {
+  it("flags an approved table with no order or request for the warning window", () => {
+    const opened = new Date(Date.now() - 50 * 60_000).toISOString();
+    const items = computeAttentionItems([], [], [table], [zone], thresholds, false, true, [session({ createdAt: opened })]);
+    const idle = items.find((i) => i.type === "table-idle");
+    expect(idle).toMatchObject({ id: "idle-gs-1", tableCode: "VIP-01", severity: "warning" });
+  });
+
+  it("stays silent for a table that ordered recently", () => {
+    const opened = new Date(Date.now() - 50 * 60_000).toISOString();
+    const recent = { ...order(1000), placedAt: new Date(Date.now() - 2 * 60_000).toISOString() };
+    const items = computeAttentionItems([recent], [], [table], [zone], thresholds, false, true, [session({ createdAt: opened })]);
+    expect(items.some((i) => i.type === "table-idle")).toBe(false);
+  });
+});

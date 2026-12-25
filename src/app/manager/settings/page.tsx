@@ -604,6 +604,118 @@ export default function ManagerSettingsPage() {
                 </div>
               </div>
 
+              <div className="space-y-1.5">
+                <Label>Idle table thresholds (minutes with no order or request)</Label>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label htmlFor="idle-warn" className="text-xs text-muted-foreground">
+                      Warning
+                    </Label>
+                    <Input
+                      id="idle-warn"
+                      type="number"
+                      min={1}
+                      value={draft.slaThresholds.idleTabWarnMinutes ?? 30}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          slaThresholds: {
+                            ...draft.slaThresholds,
+                            idleTabWarnMinutes: Math.max(1, Number(e.target.value)),
+                          },
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="idle-critical" className="text-xs text-muted-foreground">
+                      Critical
+                    </Label>
+                    <Input
+                      id="idle-critical"
+                      type="number"
+                      min={1}
+                      value={draft.slaThresholds.idleTabCriticalMinutes ?? 60}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          slaThresholds: {
+                            ...draft.slaThresholds,
+                            idleTabCriticalMinutes: Math.max(1, Number(e.target.value)),
+                          },
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between rounded-lg border p-4">
+                <div>
+                  <p className="text-sm font-medium">Suggest extras in the guest cart</p>
+                  <p className="text-xs text-muted-foreground">
+                    Guests see a few one-tap extras, such as mixers or water, before they send an order.
+                  </p>
+                </div>
+                <Switch
+                  checked={draft.slaThresholds.upsellEnabled ?? true}
+                  onCheckedChange={(checked) =>
+                    setDraft({
+                      ...draft,
+                      slaThresholds: { ...draft.slaThresholds, upsellEnabled: checked },
+                    })
+                  }
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Upsell suggestions</Label>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label htmlFor="upsell-water-after" className="text-xs text-muted-foreground">
+                      Suggest water after this many drinks
+                    </Label>
+                    <Input
+                      id="upsell-water-after"
+                      type="number"
+                      min={1}
+                      max={20}
+                      value={draft.slaThresholds.upsellWaterAfterDrinks ?? 3}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          slaThresholds: {
+                            ...draft.slaThresholds,
+                            upsellWaterAfterDrinks: Math.min(20, Math.max(1, Number(e.target.value))),
+                          },
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="upsell-max" className="text-xs text-muted-foreground">
+                      Most suggestions shown
+                    </Label>
+                    <Input
+                      id="upsell-max"
+                      type="number"
+                      min={1}
+                      max={6}
+                      value={draft.slaThresholds.upsellMaxSuggestions ?? 3}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          slaThresholds: {
+                            ...draft.slaThresholds,
+                            upsellMaxSuggestions: Math.min(6, Math.max(1, Number(e.target.value))),
+                          },
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+              </div>
+
               <div className="flex items-center justify-between rounded-lg border p-4">
                 <div>
                   <p className="text-sm font-medium">Auto-flag open tables at last call</p>
