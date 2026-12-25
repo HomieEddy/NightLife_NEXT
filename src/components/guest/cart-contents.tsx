@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -17,8 +19,8 @@ import { useGuest } from "@/context/guest-context";
 import { menuService } from "@/features/menu/services";
 import { ordersService } from "@/features/ordering/services";
 import { promotionsService } from "@/features/hospitality/promotions-service";
-import { computeFeeLines, feeLabel } from "@/features/ordering/fees";
-import { cartHappyHourDiscount } from "@/lib/happy-hour";
+import { computeCartPricing } from "@/features/ordering/pricing";
+import { feeLabel } from "@/features/ordering/fees";
 import { suggestUpsells, upsellSettingsFrom } from "@/lib/upsell";
 import { formatMoney } from "@/features/shared/format";
 import { useLastCall } from "@/lib/use-last-call";
@@ -28,6 +30,7 @@ import type { HappyHourRule, MenuCategory, MenuItem, Promotion } from "@/lib/typ
 
 /** Cart line list + tip selector + submit. Shared by the bottom sheet and /guest/cart. */
 export function CartContents({ onSubmitted }: { onSubmitted?: () => void }) {
+  const t = useTranslations("guest.ui");
   const router = useRouter();
   const {
     table,
@@ -73,48 +76,27 @@ export function CartContents({ onSubmitted }: { onSubmitted?: () => void }) {
     [cart, menuItems, menuCategories, venue],
   );
 
-  // Preview of the discount the order service will apply — same computation.
-  const happyHourDiscount = useMemo(
-    () =>
-      cartHappyHourDiscount(
-        happyHourRules,
-        cart.map((line) => ({
-          unitPrice: line.menuItem.price,
-          quantity: line.quantity,
-          categoryId: line.menuItem.categoryId,
-          addOns: line.modifiers,
-        })),
-        new Date(),
-      ).discount,
-    [cart, happyHourRules],
-  );
-
-  const promoDiscount = useMemo(() => {
-    if (!appliedPromo) return 0;
-    if (appliedPromo.type === "percentage") {
-      return Math.round(cartSubtotal * appliedPromo.value) / 100;
-    }
-    return Math.min(appliedPromo.value, cartSubtotal);
-  }, [appliedPromo, cartSubtotal]);
-
-  const afterDiscounts = cartSubtotal - happyHourDiscount - promoDiscount;
-
-  // Snapshot taken at QR landing (see findTableByQrSlug) — fee edits made mid-session
-  // won't retroactively apply to an already-open guest cart.
-  const feeLines = useMemo(
-    () => (venue ? computeFeeLines(afterDiscounts, venue) : []),
-    [afterDiscounts, venue],
-  );
-  const serviceFee = useMemo(
-    () => Math.round(feeLines.reduce((sum, l) => sum + l.amount, 0) * 100) / 100,
-    [feeLines],
-  );
+  // Preview of the money the order service will compute — both tracks run this same engine.
   const effectiveTipPct = customTip ? customTipPct : tipPct;
   const tip = useMemo(
     () => Math.round(cartSubtotal * effectiveTipPct) / 100,
     [cartSubtotal, effectiveTipPct],
   );
-  const total = afterDiscounts + serviceFee + tip;
+  const cartPricing = useMemo(() => {
+    if (!venue || cart.length === 0) return null;
+    return computeCartPricing({
+      lines: cart,
+      venue,
+      happyHourRules,
+      promotion: appliedPromo ?? undefined,
+      tip,
+      now: new Date(),
+    });
+  }, [cart, venue, happyHourRules, appliedPromo, tip]);
+  const happyHourDiscount = cartPricing?.happyHourDiscount ?? 0;
+  const promoDiscount = cartPricing?.promoDiscount ?? 0;
+  const feeLines = cartPricing?.feeLines ?? [];
+  const total = cartPricing?.total ?? 0;
 
   async function handleApplyPromo() {
     if (!promoInput.trim()) return;
@@ -122,14 +104,14 @@ export function CartContents({ onSubmitted }: { onSubmitted?: () => void }) {
     try {
       const promo = await promotionsService.validateCode(promoInput);
       if (!promo) {
-        toast.error("Invalid or expired promo code");
+        toast.error(t("promoInvalid"));
         return;
       }
       setAppliedPromo(promo);
       setPromoInput("");
       toast.success(`${promo.name} applied!`);
     } catch {
-      toast.error("Could not validate promo code");
+      toast.error(t("promoError"));
     } finally {
       setPromoLoading(false);
     }
@@ -160,7 +142,7 @@ export function CartContents({ onSubmitted }: { onSubmitted?: () => void }) {
       setTimeout(() => router.push("/guest/orders"), 900);
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "Could not submit your order. Please try again.",
+        error instanceof Error ? error.message : t("submitError"),
       );
     } finally {
       setSubmitting(false);
@@ -181,11 +163,11 @@ export function CartContents({ onSubmitted }: { onSubmitted?: () => void }) {
     return (
       <EmptyState
         icon={ShoppingBag}
-        title="Your cart is empty"
-        description="Add something from the menu to get the night started."
+        title={t("emptyTitle")}
+        description={t("emptyDesc")}
         action={
           <Button asChild>
-            <Link href="/guest/menu">Browse menu</Link>
+            <Link href="/guest/menu">{t("browseMenu")}</Link>
           </Button>
         }
       />
@@ -215,9 +197,9 @@ export function CartContents({ onSubmitted }: { onSubmitted?: () => void }) {
                 <div className="mt-2 flex items-center justify-between">
                   <div className="flex items-center gap-1 rounded-md border">
                     <TooltipIconButton
-                      tooltip="Decrease"
+                      tooltip={t("decrease")}
                       variant="ghost"
-                      className="size-9"
+                      className="size-11"
                       onClick={() => updateQuantity(line.lineId, line.quantity - 1)}
                     >
                       <Minus className="size-3.5" />
@@ -226,9 +208,9 @@ export function CartContents({ onSubmitted }: { onSubmitted?: () => void }) {
                       {line.quantity}
                     </span>
                     <TooltipIconButton
-                      tooltip="Increase"
+                      tooltip={t("increase")}
                       variant="ghost"
-                      className="size-9"
+                      className="size-11"
                       onClick={() => updateQuantity(line.lineId, line.quantity + 1)}
                     >
                       <Plus className="size-3.5" />
@@ -239,15 +221,15 @@ export function CartContents({ onSubmitted }: { onSubmitted?: () => void }) {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="size-8 text-muted-foreground hover:text-red-600 dark:hover:text-red-400"
-                        aria-label="Remove item"
+                        className="size-11 text-muted-foreground hover:text-red-600 dark:hover:text-red-400"
+                        aria-label={t("removeItem")}
                       >
                         <Trash2 className="size-4" />
                       </Button>
                     }
-                    title={`Remove ${line.menuItem.name}?`}
-                    description="It comes out of your cart — you can always add it back from the menu."
-                    confirmLabel="Remove"
+                    title={t("removeTitle", { name: line.menuItem.name })}
+                    description={t("removeDesc")}
+                    confirmLabel={t("remove")}
                     destructive
                     onConfirm={() => removeLine(line.lineId)}
                   />
@@ -328,14 +310,14 @@ export function CartContents({ onSubmitted }: { onSubmitted?: () => void }) {
             )}
           >
             <Pencil className="size-3.5" />
-            Custom
+            {t("custom")}
           </button>
         </div>
         {customTip && (
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-1 rounded-md border">
               <TooltipIconButton
-                tooltip="Decrease tip"
+                tooltip={t("decreaseTip")}
                 variant="ghost"
                 className="size-9"
                 onClick={() => setCustomTipPct((prev) => Math.max(0, prev - 1))}
@@ -346,7 +328,7 @@ export function CartContents({ onSubmitted }: { onSubmitted?: () => void }) {
                 {customTipPct}%
               </span>
               <TooltipIconButton
-                tooltip="Increase tip"
+                tooltip={t("increaseTip")}
                 variant="ghost"
                 className="size-9"
                 onClick={() => setCustomTipPct((prev) => prev + 1)}
@@ -362,16 +344,16 @@ export function CartContents({ onSubmitted }: { onSubmitted?: () => void }) {
       </div>
 
       <div className="space-y-2">
-        <p className="text-sm font-medium">Promo code</p>
+        <p className="text-sm font-medium">{t("promoLabel")}</p>
         {appliedPromo ? (
           <div key={appliedPromo.code} className="flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2">
             <Tag className="size-4 text-primary" />
             <span className="flex-1 text-sm font-medium">{appliedPromo.code}</span>
             <span className="text-sm text-primary tabular-nums">-{formatMoney(promoDiscount)}</span>
             <TooltipIconButton
-              tooltip="Remove promo code"
+              tooltip={t("removePromo")}
               variant="ghost"
-              className="size-6"
+              className="-my-2.5 -mr-2 size-11"
               onClick={() => setAppliedPromo(null)}
             >
               <X className="size-3.5" />
@@ -382,7 +364,7 @@ export function CartContents({ onSubmitted }: { onSubmitted?: () => void }) {
             <Input
               value={promoInput}
               onChange={(e) => setPromoInput(e.target.value)}
-              placeholder="Enter code"
+              placeholder={t("promoPlaceholder")}
               className="h-9 uppercase"
               onKeyDown={(e) => e.key === "Enter" && handleApplyPromo()}
             />
@@ -393,7 +375,7 @@ export function CartContents({ onSubmitted }: { onSubmitted?: () => void }) {
               onClick={handleApplyPromo}
               disabled={promoLoading || !promoInput.trim()}
             >
-              {promoLoading ? <Loader2 className="size-4 animate-spin" /> : "Apply"}
+              {promoLoading ? <Loader2 className="size-4 animate-spin" /> : t("apply")}
             </Button>
           </div>
         )}
@@ -403,18 +385,18 @@ export function CartContents({ onSubmitted }: { onSubmitted?: () => void }) {
 
       <div className="space-y-1.5 text-sm">
         <div className="flex justify-between text-muted-foreground">
-          <span>Subtotal</span>
+          <span>{t("subtotal")}</span>
           <span className="tabular-nums">{formatMoney(cartSubtotal)}</span>
         </div>
         {happyHourDiscount > 0 && (
           <div className="flex justify-between text-primary">
-            <span>Happy hour</span>
+            <span>{t("happyHour")}</span>
             <span className="tabular-nums">-{formatMoney(happyHourDiscount)}</span>
           </div>
         )}
         {promoDiscount > 0 && (
           <div className="flex justify-between text-primary">
-            <span>{appliedPromo?.name ?? "Promo"}</span>
+            <span>{appliedPromo?.name ?? t("promo")}</span>
             <span className="tabular-nums">-{formatMoney(promoDiscount)}</span>
           </div>
         )}
@@ -427,37 +409,36 @@ export function CartContents({ onSubmitted }: { onSubmitted?: () => void }) {
           </div>
         ))}
         <div className="flex justify-between text-muted-foreground">
-          <span>Tip</span>
+          <span>{t("tip")}</span>
           <AnimatedMoney value={tip} />
         </div>
         <div className="flex justify-between pt-1 text-base font-semibold">
-          <span>Total</span>
+          <span>{t("total")}</span>
           <AnimatedMoney value={total} />
         </div>
       </div>
 
       {lastCallActive && (
         <p className="text-center text-sm text-muted-foreground">
-          Kitchen&apos;s closed for the night — thanks for being here! You can still browse your
-          order history below.
+          {t("lastCallClosed")}
         </p>
       )}
 
       {/* No payment step by design (ARD AD-12): the app computes what is owed
           and never collects it. Guests settle with the venue. */}
       <ConfirmDialog
-        title="Place this order?"
-        description={`${formatMoney(total)} total including fees and tip — the bar starts on it right away.`}
-        confirmLabel={`Place order · ${formatMoney(total)}`}
+        title={t("placeTitle")}
+        description={t("placeDesc", { amount: formatMoney(total) })}
+        confirmLabel={t("placeAction", { amount: formatMoney(total) })}
         onConfirm={handleSubmit}
         trigger={
       <Button size="lg" className="h-12 w-full glow-primary" disabled={submitting || lastCallActive}>
         {submitting && <Loader2 className="size-4 animate-spin" />}
         {submitting
-          ? "Sending order…"
+          ? t("sending")
           : lastCallActive
-            ? "Last call — ordering closed"
-            : `Place order · ${formatMoney(total)}`}
+            ? t("lastCallButton")
+            : t("placeAction", { amount: formatMoney(total) })}
       </Button>
         }
       />

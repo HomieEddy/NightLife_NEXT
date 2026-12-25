@@ -21,7 +21,7 @@ import { ordersService } from "@/features/ordering/services";
 import { venueKeys } from "@/features/venue/query-keys";
 import { ordersKeys } from "@/features/ordering/query-keys";
 import { useAuth } from "@/context/auth-context";
-import { computeFeeLines, computeServiceFee } from "@/features/ordering/fees";
+import { computeFeeLinesForSubtotal, computeServiceFeeForSubtotal } from "@/features/ordering/pricing";
 import { setManagerOnboarded } from "@/lib/onboarding";
 import { cn } from "@/features/shared/utils";
 import type { AdjustmentReason, ServiceFee, TabAdjustmentKind, Venue } from "@/lib/types";
@@ -49,7 +49,7 @@ export default function ManagerSettingsPage() {
     onSuccess: (updated) => {
       setDraft(updated);
       queryClient.invalidateQueries({ queryKey: venueKeys.single(venueId) });
-      toast.success("Venue settings saved");
+      toast.success(t("saved"));
     },
     onError: (error) => {
       toast.error(error instanceof Error ? error.message : "Could not save venue settings");
@@ -66,7 +66,7 @@ export default function ManagerSettingsPage() {
   if (draft === null) {
     return (
       <div className="space-y-4">
-        <PageHeader title="Venue settings" description="Identity, service rules and guest-flow behavior." />
+        <PageHeader title={t("pageTitle")} description={t("pageDescription")} />
         <Skeleton className="h-80 rounded-xl" />
       </div>
     );
@@ -75,8 +75,8 @@ export default function ManagerSettingsPage() {
   return (
     <div className="max-w-2xl space-y-6">
       <PageHeader
-        title="Venue settings"
-        description="Identity, service rules and guest-flow behavior."
+        title={t("pageTitle")}
+        description={t("pageDescription")}
         actions={
           <Button onClick={handleSave} disabled={saving}>
             {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
@@ -282,7 +282,7 @@ export default function ManagerSettingsPage() {
               <div>
                 <p className="text-sm font-medium">Guided onboarding</p>
                 <p className="text-xs text-muted-foreground">
-                  Re-run the first-time setup wizard — your current settings are prefilled.
+                  Re-run the first-time setup wizard. Your current settings are prefilled.
                 </p>
               </div>
               <Button
@@ -325,13 +325,13 @@ export default function ManagerSettingsPage() {
                   </Button>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Every fee is applied to each guest order — mix taxes, service charges and flat fees.
+                  Every fee is applied to each guest order. Mix taxes, service charges and flat fees.
                 </p>
               </div>
 
               {draft.serviceFees.length === 0 ? (
                 <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
-                  No fees configured — guests pay the subtotal plus tip only.
+                  No fees configured. Guests pay the subtotal plus tip only.
                 </p>
               ) : (
                 <div className="space-y-2">
@@ -346,11 +346,11 @@ export default function ManagerSettingsPage() {
                     return (
                       <div key={fee.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-2.5">
                         <Input
-                          placeholder="Name (e.g. TVQ)"
+                          placeholder={t("feeNamePlaceholder")}
                           value={fee.name}
                           onChange={(e) => patchFee({ name: e.target.value })}
                           className="min-w-0 flex-1 basis-28"
-                          aria-label="Fee name"
+                          aria-label={t("feeNameLabel")}
                         />
                         <div className="flex gap-1">
                           {(["percentage", "flat"] as const).map((type) => (
@@ -379,7 +379,7 @@ export default function ManagerSettingsPage() {
                               patchFee({ value: Math.max(0, Number(e.target.value)) })
                             }
                             className="w-24 pr-7 tabular-nums"
-                            aria-label="Fee value"
+                            aria-label={t("feeValueLabel")}
                           />
                           <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
                             {fee.type === "percentage" ? "%" : "$"}
@@ -463,7 +463,7 @@ export default function ManagerSettingsPage() {
 
               <p className="text-xs text-muted-foreground">
                 Example on a $200 order:{" "}
-                {computeFeeLines(200, draft).map((line, i) => (
+                {computeFeeLinesForSubtotal(200, draft).map((line, i) => (
                   <span key={line.fee.id}>
                     {i > 0 && " + "}
                     {line.fee.name || "Fee"}{" "}
@@ -476,7 +476,7 @@ export default function ManagerSettingsPage() {
                   <>
                     {" = "}
                     <span className="font-semibold text-foreground tabular-nums">
-                      ${computeServiceFee(200, draft).toFixed(2)}
+                      ${computeServiceFeeForSubtotal(200, draft).toFixed(2)}
                     </span>{" "}
                     in fees.
                   </>
@@ -486,7 +486,7 @@ export default function ManagerSettingsPage() {
                 <div>
                   <p className="text-sm font-medium">Auto-approve guests</p>
                   <p className="text-xs text-muted-foreground">
-                    Skip host approval — guests can order the moment they scan.
+                    Skip host approval. Guests can order the moment they scan.
                   </p>
                 </div>
                 <Switch
@@ -754,6 +754,7 @@ function TabLedgerCard({
   setDraft: (venue: Venue) => void;
   venueId: string;
 }) {
+  const t = useTranslations("manager.settings");
   const queryClient = useQueryClient();
   const [newCode, setNewCode] = useState("");
   const [newLabel, setNewLabel] = useState("");
@@ -795,7 +796,7 @@ function TabLedgerCard({
 
   function addReason() {
     if (!newCode.trim() || !newLabel.trim()) {
-      toast.error("Give the reason a code and a label");
+      toast.error(t("reasonMissing"));
       return;
     }
     addReasonMutation.mutate();
@@ -879,7 +880,7 @@ function TabLedgerCard({
             </div>
             <div className="space-y-1">
               <Label htmlFor="new-reason-label" className="text-xs">Label</Label>
-              <Input id="new-reason-label" value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="Staff error" />
+              <Input id="new-reason-label" value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder={t("reasonLabelPlaceholder")} />
             </div>
             <Button type="button" size="sm" onClick={addReason} disabled={addReasonMutation.isPending}>
               <Plus className="size-3.5" /> Add
@@ -900,6 +901,7 @@ function DoorSafetyCard({
   draft: Venue;
   setDraft: (venue: Venue) => void;
 }) {
+  const t = useTranslations("manager.settings");
   return (
     <Card>
       <CardHeader>
@@ -916,7 +918,7 @@ function DoorSafetyCard({
               value={draft.legalCapacity}
               onChange={(e) => setDraft({ ...draft, legalCapacity: Math.max(1, Number(e.target.value) || 400) })}
             />
-            <p className="text-xs text-muted-foreground">Fire-code maximum — the door counts against this.</p>
+            <p className="text-xs text-muted-foreground">Fire-code maximum. The door counts against this.</p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="occupancy-warn">Occupancy warning ratio</Label>
@@ -944,7 +946,7 @@ function DoorSafetyCard({
               value={draft.legalDrinkingAge}
               onChange={(e) => setDraft({ ...draft, legalDrinkingAge: Number(e.target.value || 18) })}
             />
-            <p className="text-xs text-muted-foreground">Jurisdiction minimum — underage admission is blocked at the door.</p>
+            <p className="text-xs text-muted-foreground">Jurisdiction minimum. Underage admission is blocked at the door.</p>
           </div>
         </div>
 
@@ -952,7 +954,7 @@ function DoorSafetyCard({
           <div>
             <p className="text-sm font-medium">Require ID check at door</p>
             <p className="text-xs text-muted-foreground">
-              Forces the ID-check toggle on at admission time. Records the check only — never a document scan.
+              Forces the ID-check toggle on at admission time. Records the check only. Never a document scan.
             </p>
           </div>
           <Switch

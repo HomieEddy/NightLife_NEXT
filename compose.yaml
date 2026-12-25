@@ -12,7 +12,7 @@ services:
   db:
     image: postgres:17-alpine
     ports:
-      - "5433:5432"
+      - "5434:5432"
     environment:
       POSTGRES_USER: nightlife
       POSTGRES_PASSWORD: nightlife
@@ -81,7 +81,6 @@ services:
     volumes:
       - .:/app
       - app_node_modules:/app/node_modules
-      - app_next_demo:/app/.next-demo
     environment:
       NEXT_PUBLIC_APP_MODE: demo
       NEXT_PUBLIC_LIVE_URL: http://localhost:3000
@@ -114,4 +113,3 @@ volumes:
   redisdata:
   app_node_modules:
   app_next_live:
-  app_next_demo:

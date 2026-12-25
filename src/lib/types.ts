@@ -84,7 +84,7 @@ export interface Venue {
     /** Roles that can override the auto-gratuity at the table. */
     allowOverride?: boolean;
   }[];
-  /** RV-07: Per-role comp threshold — below this, the role can comp themselves; above requires manager. */
+  /** RV-07: Per-role comp threshold, so below this, the role can comp themselves; above requires manager. */
   roleCompThresholds?: Record<string, number>;
   /** OE-14: Re-entry cutoff time (e.g. "02:00") — after this, exits are final. */
   reEntryCutoffTime?: string;
@@ -261,6 +261,8 @@ export interface StockMovement {
   type: StockMovementType;
   delta: number; // positive = stock in, negative = stock out
   note?: string;
+  /** Order whose sale drew this stock down — the reversal join (INV-05). */
+  orderId?: string;
   createdAt: string;
   /** Set when this movement is the stock-return side of a void TabAdjustment (INV-T2). */
   voidAdjustmentId?: string;

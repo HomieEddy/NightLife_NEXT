@@ -218,8 +218,8 @@ function ReservationsContent() {
     window.history.replaceState(null, "", "/manager/reservations");
   }, [searchParams, events, zones]);
 
-  const zoneName = (id?: string) => zones.find((z: Zone) => z.id === id)?.name ?? "—";
-  const tableName = (id?: string) => tables.find((t: VenueTable) => t.id === id)?.code ?? "—";
+  const zoneName = (id?: string) => zones.find((z: Zone) => z.id === id)?.name ?? "-";
+  const tableName = (id?: string) => tables.find((t: VenueTable) => t.id === id)?.code ?? "-";
   const eventName = (id?: string) => events.find((e: VenueEvent) => e.id === id)?.name;
 
   const tablesForZone = useMemo(
@@ -228,7 +228,7 @@ function ReservationsContent() {
   );
 
   function advance(res: Reservation) {
-    if (STATUS_ACTIONS[res.status] === "—") return;
+    if (STATUS_ACTIONS[res.status] === "-") return;
     advanceMutation.mutate(res);
   }
 
@@ -297,7 +297,7 @@ function ReservationsContent() {
         description={t("description")}
         breadcrumbs={[{ label: t("breadcrumbBookings"), href: "/manager/events" }, { label: t("breadcrumbReservations") }]}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             {venue && (
               <>
                 <Button
@@ -365,7 +365,7 @@ function ReservationsContent() {
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {s === "all" ? t("all") : t(s)}
+                {s === "all" ? t("all") : t(s === "no-show" ? "noShow" : s)}
               </button>
             ))}
           </div>
@@ -432,7 +432,7 @@ function ReservationsContent() {
                   </div>
                 )}
                 <div className="flex flex-wrap items-center gap-1.5 border-t pt-2">
-                  {STATUS_ACTIONS[res.status] !== "—" && (
+                  {STATUS_ACTIONS[res.status] !== "-" && (
                     <Button size="sm" variant="default" onClick={() => advance(res)}>
                       <Check className="size-3.5" /> {STATUS_ACTIONS[res.status]}
                     </Button>
