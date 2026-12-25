@@ -16,7 +16,7 @@ import type {
 import { computeSessionBalance, shortfallRatio } from "@/lib/tab";
 import { occupancyRatio } from "@/lib/door";
 import { computeOrderPriority } from "@/features/ordering/costs";
-import { findIdleTabs } from "@/lib/idle-tab";
+import { findIdleTabs, idleThresholdsFor } from "@/lib/idle-tab";
 
 const HELP_LABELS: Record<HelpRequestType, string> = {
   "call-waiter": "Call waiter",
@@ -260,6 +260,7 @@ export function computeAttentionItems(
       ...adjustments.map((a) => ({ sessionId: a.sessionId, at: a.createdAt })),
     ],
     Date.now(),
+    idleThresholdsFor(thresholds),
   );
   for (const tab of idle) {
     const session = sessions.find((s) => s.id === tab.sessionId);

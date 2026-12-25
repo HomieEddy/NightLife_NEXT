@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { findIdleTabs, idleSeverity, IDLE_TAB_WARN_MINUTES, IDLE_TAB_CRITICAL_MINUTES } from "./idle-tab";
+import { findIdleTabs, idleSeverity, idleThresholdsFor, IDLE_TAB_WARN_MINUTES, IDLE_TAB_CRITICAL_MINUTES } from "./idle-tab";
 
 const NOW = Date.parse("2026-12-26T02:00:00Z");
 const minutesAgo = (m: number) => new Date(NOW - m * 60_000).toISOString();
@@ -79,5 +79,22 @@ describe("findIdleTabs", () => {
       NOW,
     );
     expect(idle[0]?.sessionId).toBe("s1");
+  });
+});
+
+describe("venue idle thresholds", () => {
+  it("uses the venue's warning and critical minutes when set", () => {
+    const thresholds = idleThresholdsFor({ idleTabWarnMinutes: 10, idleTabCriticalMinutes: 20 });
+    const idle = findIdleTabs(
+      [{ id: "s1", createdAt: minutesAgo(120), status: "approved" }],
+      [{ sessionId: "s1", at: minutesAgo(25) }],
+      NOW,
+      thresholds,
+    );
+    expect(idle[0]?.severity).toBe("critical");
+  });
+
+  it("falls back to the defaults for a venue with no idle settings", () => {
+    expect(idleThresholdsFor({})).toEqual({ warnMinutes: IDLE_TAB_WARN_MINUTES, criticalMinutes: IDLE_TAB_CRITICAL_MINUTES });
   });
 });

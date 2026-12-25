@@ -9,7 +9,7 @@
  * the IdleTabDetected push preference, outside their quiet hours.
  */
 import type { PrismaClient } from "@prisma/client";
-import { findIdleTabs } from "@/lib/idle-tab";
+import { findIdleTabs, idleThresholdsFor } from "@/lib/idle-tab";
 import { dispatchPush, resolveVenueLocale } from "@/features/notifications/dispatch";
 
 export const IDLE_TAB_EVENT = "IdleTabDetected";
@@ -19,6 +19,9 @@ export async function sendIdleTabAlerts(
   venueId: string,
   nowMs = Date.now(),
 ): Promise<{ considered: number; idle: number; delivered: number }> {
+  const venue = await prisma.venue.findUnique({ where: { id: venueId }, select: { slaThresholds: true } });
+  const thresholds = idleThresholdsFor((venue?.slaThresholds ?? {}) as Record<string, number>);
+
   const sessions = await prisma.guestSession.findMany({
     where: { venueId, status: "approved" },
     select: { id: true, createdAt: true, status: true, tableCode: true },
@@ -49,6 +52,7 @@ export async function sendIdleTabAlerts(
       ...adjustments.map((a) => ({ sessionId: a.sessionId, at: a.createdAt })),
     ],
     nowMs,
+    thresholds,
   );
 
   const locale = await resolveVenueLocale(prisma, venueId);

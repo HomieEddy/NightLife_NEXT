@@ -31,9 +31,25 @@ export interface IdleTab {
 
 const IDLE_ELIGIBLE_STATUSES = new Set(["approved"]);
 
-export function idleSeverity(idleMinutes: number): IdleTab["severity"] | null {
-  if (idleMinutes >= IDLE_TAB_CRITICAL_MINUTES) return "critical";
-  if (idleMinutes >= IDLE_TAB_WARN_MINUTES) return "warning";
+export interface IdleThresholds {
+  warnMinutes: number;
+  criticalMinutes: number;
+}
+
+/** Venue setting when present, otherwise the defaults above. */
+export function idleThresholdsFor(venue: { idleTabWarnMinutes?: number; idleTabCriticalMinutes?: number }): IdleThresholds {
+  return {
+    warnMinutes: venue.idleTabWarnMinutes ?? IDLE_TAB_WARN_MINUTES,
+    criticalMinutes: venue.idleTabCriticalMinutes ?? IDLE_TAB_CRITICAL_MINUTES,
+  };
+}
+
+export function idleSeverity(
+  idleMinutes: number,
+  thresholds: IdleThresholds = { warnMinutes: IDLE_TAB_WARN_MINUTES, criticalMinutes: IDLE_TAB_CRITICAL_MINUTES },
+): IdleTab["severity"] | null {
+  if (idleMinutes >= thresholds.criticalMinutes) return "critical";
+  if (idleMinutes >= thresholds.warnMinutes) return "warning";
   return null;
 }
 
@@ -42,6 +58,7 @@ export function findIdleTabs(
   sessions: IdleSessionInput[],
   activity: TabActivityInput[],
   nowMs: number,
+  thresholds?: IdleThresholds,
 ): IdleTab[] {
   const lastBySession = new Map<string, number>();
   for (const row of activity) {
@@ -59,7 +76,7 @@ export function findIdleTabs(
       new Date(session.createdAt).getTime(),
     );
     const idleMinutes = (nowMs - lastActivityAt) / 60_000;
-    const severity = idleSeverity(idleMinutes);
+    const severity = idleSeverity(idleMinutes, thresholds);
     if (!severity) continue;
     idle.push({ sessionId: session.id, severity, idleMinutes, lastActivityAt });
   }

@@ -42,6 +42,9 @@ export interface Venue {
     orderCriticalMinutes: number;
     helpWarnMinutes: number;
     helpCriticalMinutes: number;
+    /** Idle-table thresholds (minutes with no order, request or ledger entry). Optional: venues predating them use the defaults. */
+    idleTabWarnMinutes?: number;
+    idleTabCriticalMinutes?: number;
   };
   /** Public slug for the embeddable reservation page (/r/[venueSlug]). */
   publicSlug: string;
