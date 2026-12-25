@@ -23,9 +23,11 @@ import { useGuest } from "@/context/guest-context";
 const ClubLights = dynamic(() => import("@/components/fx/club-lights").then((m) => m.ClubLights), {
   ssr: false,
 });
-import { defaultLocale, getLocaleCookie, setLocaleCookie } from "@/i18n/config";
-import { isDemoMode } from "@/features/shared/app-mode";
-import { guestsService } from "@/features/guests/services";
+import { hasLocaleCookie, setLocaleCookie } from "@/i18n/config";
+import { LocaleToggle } from "@/components/shared/locale-toggle";
+  import { isDemoMode } from "@/features/shared/app-mode";
+  import { normalizeVenueLocale } from "@/features/shared/locale";
+  import { guestsService } from "@/features/guests/services";
 import { reservationService } from "@/features/hospitality/reservation-service";
 import { venueService } from "@/features/venue/services";
 import type { Reservation, Venue, VenueTable, Zone } from "@/lib/types";
@@ -142,10 +144,13 @@ export default function QrEntryPage({
       );
       // Seed the locale from the venue's guestLocale when the visitor has no
       // preference yet — a francophone venue's guests get French by default.
-      if (getLocaleCookie() === defaultLocale && result.venue.guestLocale) {
-        setLocaleCookie(result.venue.guestLocale === "fr" ? "fr" : "en");
+      if (!hasLocaleCookie() && result.venue.guestLocale) {
+        setLocaleCookie(normalizeVenueLocale(result.venue.guestLocale));
       }
+      // A cookie change only reaches the root layout (html lang, messages) on a
+      // refresh; a plain push keeps the layout rendered in the old locale.
       router.push("/guest/waiting");
+      router.refresh();
     } catch (joinError) {
       setError(joinError instanceof Error ? joinError.message : t("joinError"));
       setJoining(false);
@@ -179,6 +184,9 @@ export default function QrEntryPage({
 
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden p-6">
+      <div className="absolute end-3 top-3 z-10">
+        <LocaleToggle className="size-8" />
+      </div>
       <ClubLights density={180} speed={0.8} className="opacity-60" />
       <div
         className="pointer-events-none absolute inset-0"

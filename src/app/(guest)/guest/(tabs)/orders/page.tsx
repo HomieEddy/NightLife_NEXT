@@ -139,7 +139,7 @@ export default function GuestOrdersPage() {
     },
     onSuccess: () => {
       setClosureStatus("requested");
-      toast.success("Closure requested — your host will confirm shortly.");
+      toast.success("Closure requested. Your host will confirm shortly.");
     },
     onError: (error) => {
       toast.error(error instanceof Error ? error.message : "Could not request tab closure");
@@ -223,7 +223,7 @@ export default function GuestOrdersPage() {
                   )}
                 </div>
                 <div className="flex flex-col items-end gap-1">
-                  <div key={`${order.id}-${order.status}`}><StatusBadge status={order.status} pulse={order.status === "pending"} /></div>
+                  <div key={`${order.id}-${order.status}`} className="animate-pop-in"><StatusBadge status={order.status} pulse={order.status === "pending"} /></div>
                   <span className="text-sm font-semibold tabular-nums">
                     {formatMoney(order.total)}
                   </span>

@@ -186,6 +186,7 @@ export default function StaffDoorPage() {
   const canEvacuate = can("emergency:evacuate");
   const canResume = can("emergency:resume");
   const canOverrideCapacity = can("door:admit-capacity-override");
+  const canCoatCheck = can("door:coat-check");
 
   // --- Search (on-demand, not cached) ---
 
@@ -797,7 +798,7 @@ export default function StaffDoorPage() {
                         <CardContent className="flex items-center justify-between gap-3 px-4 py-3">
                           <div className="min-w-0">
                             <p className="font-medium">
-                              #{entry.position ?? "—"} {entry.name}
+                              #{entry.position ?? "-"} {entry.name}
                             </p>
                             <p className="text-xs text-muted-foreground">
                               {t("wlPartyElapsed", { size: entry.partySize, elapsed, quoted: entry.quotedMinutes })}
@@ -886,7 +887,7 @@ export default function StaffDoorPage() {
         )}
       </section>
 
-      {venue?.coatCheckEnabled && (
+      {venue?.coatCheckEnabled && canCoatCheck && (
         <section className="space-y-3">
           <h2 className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
             <Shirt className="size-4" /> {t("coatCheckHeading")}
