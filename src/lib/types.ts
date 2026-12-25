@@ -591,6 +591,7 @@ export type AttentionItemType =
   | "help-open"
   | "table-closeout"
   | "table-under-minimum"
+  | "table-idle"
   | "capacity-warning"
   | "waitlist-overdue"
   | "incident-open"

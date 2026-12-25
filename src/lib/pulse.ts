@@ -16,6 +16,7 @@ import type {
 import { computeSessionBalance, shortfallRatio } from "@/lib/tab";
 import { occupancyRatio } from "@/lib/door";
 import { computeOrderPriority } from "@/features/ordering/costs";
+import { findIdleTabs } from "@/lib/idle-tab";
 
 const HELP_LABELS: Record<HelpRequestType, string> = {
   "call-waiter": "Call waiter",
@@ -246,6 +247,34 @@ export function computeAttentionItems(
         ageMinutes: age,
       });
     }
+  }
+
+  // Idle tables: approved sessions with no order, request or ledger entry for
+  // IDLE_TAB_WARN_MINUTES. Derived from the same rows as the push job, so the
+  // feed and the alert agree. Time-based, so it refreshes on the 8s fallback poll.
+  const idle = findIdleTabs(
+    sessions,
+    [
+      ...orders.map((o) => ({ sessionId: o.sessionId ?? null, at: o.placedAt })),
+      ...helpRequests.map((h) => ({ sessionId: h.sessionId, at: h.createdAt })),
+      ...adjustments.map((a) => ({ sessionId: a.sessionId, at: a.createdAt })),
+    ],
+    Date.now(),
+  );
+  for (const tab of idle) {
+    const session = sessions.find((s) => s.id === tab.sessionId);
+    const table = session && tables.find((t) => t.id === session.tableId);
+    if (!session || !table) continue;
+    items.push({
+      id: `idle-${session.id}`,
+      type: "table-idle",
+      severity: tab.severity,
+      tableId: table.id,
+      tableCode: table.code,
+      zoneName: zones.find((z) => z.id === table.zoneId)?.name ?? "",
+      message: `${session.displayName} — no order or request for ${Math.round(tab.idleMinutes)} min`,
+      ageMinutes: tab.idleMinutes,
+    });
   }
 
   return items.sort((a, b) => {
