@@ -24,6 +24,7 @@ const EVENT_LABELS: Record<string, string> = {
   OrderClaimed: "Order claimed",
   OrderReleased: "Order released",
   HelpRequested: "Help requests",
+  IdleTabDetected: "Idle tables",
   SessionRequested: "Session requests",
   SessionApproved: "Session approved",
   SessionDenied: "Session denied",
