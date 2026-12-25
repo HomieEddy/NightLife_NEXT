@@ -60,8 +60,10 @@ jobs:
       - name: Integration tests (PGlite, no service containers)
         run: npm run test:integration
 
-      - name: Dependency audit (high and above)
-        run: npm audit --audit-level=high
+      - name: Dependency audit (high and above, with dated allowlist)
+        run: |
+          npm audit --json > audit.json || true
+          node scripts/audit-gate.mjs audit.json
 
   # The two coverage gates re-run the unit suite under a coverage provider and
   # are the slowest steps, so they run as their own job (parallel with check)
